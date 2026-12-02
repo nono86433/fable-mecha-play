@@ -1,0 +1,813 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+  <meta name="theme-color" content="#0b1020" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <title>童話機兵戰記 v8.0</title>
+  <link rel="icon" href="favicon.ico" sizes="any" />
+  <link rel="icon" type="image/png" sizes="32x32" href="assets/icons/favicon-32x32.png" />
+  <link rel="icon" type="image/png" sizes="16x16" href="assets/icons/favicon-16x16.png" />
+  <link rel="apple-touch-icon" sizes="180x180" href="assets/icons/apple-touch-icon.png" />
+  <link rel="manifest" href="manifest.json" />
+  <link rel="stylesheet" href="css/style.css" />
+</head>
+<body>
+  <!-- 📱 手機直向旋轉橫式遊玩提示遮罩（v8.0 手機橫式適配） -->
+  <div id="portrait-rotate-overlay" class="portrait-rotate-overlay" role="dialog" aria-label="建議旋轉為橫向遊玩">
+    <div class="portrait-rotate-card">
+      <div class="portrait-rotate-icon">📱</div>
+      <h2>請將手機旋轉為橫向遊玩</h2>
+      <p>《童話機兵戰記》專為<strong>橫式戰棋機甲介面</strong>打造，橫向螢幕可完整顯示戰術棋盤、機體立繪與精神力指令列！</p>
+      <button type="button" class="big-btn secondary portrait-dismiss-btn" id="btn-dismiss-portrait">仍要以直向繼續</button>
+    </div>
+  </div>
+
+  <div id="app">
+    <!-- 頂部 HUD 狀態列 -->
+    <header id="top-hud">
+      <div class="hud-left">
+        <span class="stage-badge" id="hud-stage-name">第 1 話：森林裡的紅衣死神</span>
+        <span class="turn-badge" id="hud-turn">TURN 1</span>
+        <span class="phase-badge player" id="hud-phase">我方階段</span>
+        <span class="gold-badge" id="hud-gold">💰 0 G</span>
+        <span class="pp-badge" id="hud-pp">🧪 0 PP</span>
+        <span class="tower-hud-badge hidden" id="hud-tower-info">🌊 第 1 波 ｜ ⏱️ 狂暴倒數 8 回</span>
+        <button class="hud-btn tower-buffs-btn hidden" id="btn-tower-buffs" title="即時檢視目前累積的所有試煉塔肉鴿 BUFF">🃏 已獲 BUFF (0)</button>
+      </div>
+      <div class="hud-right">
+        <div class="objective-box" id="hud-objective">
+          <div class="objective-line objective-win" id="hud-objective-win">🏆 勝利條件：全滅敵軍</div>
+          <div class="objective-line objective-lose" id="hud-objective-lose">💀 失敗條件：小紅帽被擊墜或我方全滅</div>
+        </div>
+        <button class="hud-btn" id="btn-hud-howto" title="玩法說明與基本指令">i 說明</button>
+        <button class="hud-btn" id="btn-hud-settings" title="設定與圖鑑">⚙️ 設定</button>
+        <button class="hud-btn" id="btn-sound" title="快速切換靜音">🔊 音效</button>
+        <button class="hud-btn save-btn" id="btn-save-battle" title="儲存目前戰場進度（回合、站位與血量）">💾 儲存</button>
+        <button class="hud-btn" id="btn-restart" title="返回格納室重新整備與編成">↻ 重來一次</button>
+        <button class="hud-btn primary" id="btn-end-turn">回合結束 ▶</button>
+      </div>
+    </header>
+
+    <!-- 主戰場區域 -->
+    <main id="battlefield-shell">
+      <div id="board-viewport">
+        <div id="grid-board" role="grid" aria-label="戰術棋盤"></div>
+
+        <!-- 測試階段專用：左側可縮放「本關劇本檢視器」 -->
+        <div id="script-viewer-float" class="script-viewer-float collapsed">
+          <div class="script-viewer-head">
+            <span>📜 本關劇本檢視（測試）</span>
+            <button type="button" id="btn-toggle-script-viewer" class="script-viewer-toggle" title="展開／收合本關完整劇本">＋</button>
+          </div>
+          <div id="script-viewer-body" class="script-viewer-body"></div>
+        </div>
+
+        <!-- 測試階段專用：右側浮動「本關宿敵／特殊劇情提示」視窗 -->
+        <div id="rival-hint-float" class="rival-hint-float">
+          <div class="rival-hint-head">
+            <span>🧪 宿敵劇情提示（測試）</span>
+            <button type="button" id="btn-toggle-rival-hint" class="rival-hint-toggle" title="展開／收合">－</button>
+          </div>
+          <div id="rival-hint-body" class="rival-hint-body"></div>
+        </div>
+      </div>
+
+      <!-- 右側 / 底部 資訊與操作側欄 -->
+      <aside id="side-panel">
+        <!-- 當前選取機體或地形簡報 -->
+        <section class="panel-card" id="selected-summary">
+          <div class="summary-placeholder" id="summary-empty">
+            點擊棋盤上的機體以進行操作，或點擊地形查看加成
+          </div>
+          <div class="summary-content hidden" id="summary-content">
+            <div class="summary-header">
+              <div class="summary-portrait" id="summary-portrait"></div>
+              <div class="summary-meta">
+                <div class="summary-name" id="summary-unit-name">-</div>
+                <div class="summary-pilot" id="summary-pilot-name">-</div>
+                <div class="summary-buffs" id="summary-buffs"></div>
+              </div>
+            </div>
+            <div class="bar-row">
+              <span class="bar-label">HP</span>
+              <div class="bar-track"><div class="bar-fill hp" id="summary-hp-bar"></div></div>
+              <span class="bar-val" id="summary-hp-val">0/0</span>
+            </div>
+            <div class="bar-row" id="summary-sp-row">
+              <span class="bar-label">SP</span>
+              <div class="bar-track"><div class="bar-fill sp" id="summary-sp-bar"></div></div>
+              <span class="bar-val" id="summary-sp-val">0/0</span>
+            </div>
+            <div class="summary-terrain" id="summary-terrain">地形：平地</div>
+          </div>
+          <!-- 地形詳細簡報（點選空地／地形時顯示） -->
+          <div class="terrain-info-card hidden" id="terrain-info-card"></div>
+        </section>
+
+        <!-- 核心指令選單：移動 / 攻擊（射程內才出現） / 精神力 / 查看 / 待機 -->
+        <section class="panel-card" id="command-panel">
+          <div class="panel-title" id="command-title">行動指令</div>
+          <div id="command-list" class="command-list">
+            <div class="command-hint">請點擊我方機體開始行動</div>
+          </div>
+        </section>
+
+        <!-- 戰況紀錄 -->
+        <section class="panel-card log-card">
+          <div class="panel-title">戰況速報</div>
+          <div id="battle-log" class="battle-log"></div>
+        </section>
+      </aside>
+    </main>
+
+    <!-- 階段橫幅（我方階段 / 敵方階段） -->
+    <div id="phase-banner" class="phase-banner hidden">
+      <div class="phase-banner-inner">
+        <div class="phase-banner-sub" id="phase-banner-sub">TURN 1</div>
+        <div class="phase-banner-main" id="phase-banner-main">PLAYER PHASE</div>
+      </div>
+    </div>
+
+    <!-- 標題畫面 -->
+    <div id="title-overlay" class="modal-overlay">
+      <div class="title-card">
+        <button type="button" class="title-info-btn" id="btn-title-info" title="玩法說明與基本指令" aria-label="玩法說明">i</button>
+        <div class="title-tag">FABLE MECHA CHRONICLES // v8.0</div>
+        <h1 class="title-main">童話機兵戰記</h1>
+        <p class="title-desc">
+          童話機工曆 3026 年，反派集體點滿重工業科技樹！<br />
+          操控小紅帽的祖傳機甲，用移動、射程攻擊與熱血精神力守住外婆的紅豆湯！
+        </p>
+        <div class="title-actions">
+          <button type="button" class="big-btn primary start-title-btn" id="btn-start-game">
+            <span class="continue-main">🚀 開始遊戲</span>
+            <span class="continue-sub" id="start-game-sub">全新戰役・守住外婆的紅豆湯！</span>
+          </button>
+          <button type="button" class="big-btn tower-title-btn locked" id="btn-open-tower">
+            <span class="continue-main">🔒 外婆的試煉塔（未解鎖）</span>
+            <span class="continue-sub" id="tower-btn-sub">通關第二周目（第 26 話真結局）後解鎖！</span>
+          </button>
+          <button type="button" class="big-btn secondary" id="btn-open-flowchart-title">🗺️ 路線分支流程圖</button>
+          <button type="button" class="big-btn secondary ach-title-btn" id="btn-open-achievements-title">🏆 成就系統</button>
+          <button type="button" class="big-btn secondary" id="btn-open-settings-title">⚙️ 設定與圖鑑</button>
+        </div>
+        <!-- 遊戲開始介面內嵌：SRW 風格全 25 話路線分支流程預覽圖（點擊展開完整路線圖） -->
+        <div id="title-flowchart-preview" class="title-flowchart-preview" title="點擊展開完整路線分支流程圖"></div>
+      </div>
+
+      <!-- 測試階段專用：開始畫面右側浮動「測試跳關面板」 -->
+      <div id="title-debug-float" class="title-debug-float">
+        <div class="title-debug-head">
+          <span>🧪 測試跳關面板（測試）</span>
+          <button type="button" id="btn-toggle-title-debug" class="title-debug-toggle" title="展開／收合測試跳關面板">－</button>
+        </div>
+        <div class="title-debug-body" id="title-debug-body">
+          <button type="button" class="debug-jump-btn" id="btn-start-skip">⚡ 跳過序章直接開戰（第 1 話）</button>
+          <button type="button" class="debug-jump-btn" id="btn-start-stage2">🧱 第 2 話（違章建築保衛戰・豬三弟）</button>
+          <button type="button" class="debug-jump-btn" id="btn-start-stage3">🧠 第 3 話（奧茲篇 I・稻草人之智）</button>
+          <button type="button" class="debug-jump-btn" id="btn-start-stage4">❤️ 第 4 話（奧茲篇 II・錫鐵人之心）</button>
+          <button type="button" class="debug-jump-btn" id="btn-start-stage5">🦁 第 5 話（奧茲篇 III・獅王之勇）</button>
+          <button type="button" class="debug-jump-btn" id="btn-start-stage6">🕛 第 6 話（灰姑娘＆說得豬大哥）</button>
+          <button type="button" class="debug-jump-btn" id="btn-start-stage7">🛏️ 第 7 話（睡美人・雙BOSS）</button>
+          <button type="button" class="debug-jump-btn" id="btn-start-stage8">🏠 第 8 話（沃爾夫的陰謀）</button>
+          <button type="button" class="debug-jump-btn" id="btn-start-stage9">✈️ 第 9 話（突破！黑森林封鎖線）</button>
+          <button type="button" class="debug-jump-btn" id="btn-start-stage10">🔥 第 10 話（赤紅的繼承者・二號機）</button>
+          <button type="button" class="debug-jump-btn" id="btn-start-stage11A">🅰️ 第 11A 話（A線・豬二哥回歸）</button>
+          <button type="button" class="debug-jump-btn" id="btn-start-stage12A">🅰️ 第 12A 話（A線・三隻小豬完結）</button>
+          <button type="button" class="debug-jump-btn" id="btn-start-stage13A">🅰️ 第 13A 話（A線・白雪礦坑上篇）</button>
+          <button type="button" class="debug-jump-btn" id="btn-start-stage14A">🅰️ 第 14A 話（A線・白雪下篇合流）</button>
+          <button type="button" class="debug-jump-btn" id="btn-start-stage11B">🅱️ 第 11B 話（B線・人魚公主）</button>
+          <button type="button" class="debug-jump-btn" id="btn-start-stage12B">🅱️ 第 12B 話（B線・人魚＆皮諾丘）</button>
+          <button type="button" class="debug-jump-btn" id="btn-start-stage13B">🅱️ 第 13B 話（B線・愛麗絲茶會）</button>
+          <button type="button" class="debug-jump-btn" id="btn-start-stage14B">🅱️ 第 14B 話（B線・懷錶迷宮合流）</button>
+          <button type="button" class="debug-jump-btn" id="btn-start-stage15">☁️ 第 15 話（雲端雷暴天柱・無新角色）</button>
+          <button type="button" class="debug-jump-btn" id="btn-start-stage16">🍪 第 16 話（糖果屋陷阱・變形兄妹）</button>
+          <button type="button" class="debug-jump-btn" id="btn-start-stage17">🗝️ 第 17 話（藍鬍子武裝禁庫・新武裝）</button>
+          <button type="button" class="debug-jump-btn" id="btn-start-stage18">❄️ 第 18 話（冰雪女王魔宮・新武裝）</button>
+          <button type="button" class="debug-jump-btn" id="btn-start-stage19">🐉 第 19 話（帝國黃金魔龍・新武裝）</button>
+          <button type="button" class="debug-jump-btn" id="btn-start-stage20">🔥 第 20 話（無頭騎士試煉・新武裝）</button>
+          <button type="button" class="debug-jump-btn" id="btn-start-stage21">🏴‍☠️ 第 21 話（最終章 I・虎克艦隊 10機）</button>
+          <button type="button" class="debug-jump-btn" id="btn-start-stage22">👑 第 22 話（最終章 II・三幹部總決戰）</button>
+          <button type="button" class="debug-jump-btn" id="btn-start-stage23">🐺 第 23 話（最終章 III・黑核狼皇）</button>
+          <button type="button" class="debug-jump-btn" id="btn-start-stage24">🌑 第 24 話（最終章 IV・終焉黑暗要塞）</button>
+          <button type="button" class="debug-jump-btn" id="btn-start-stage25">🥣 第 25 話（最終話・外婆紅豆湯武神！）</button>
+          <button type="button" class="debug-jump-btn" id="btn-start-stage26" style="border-color:rgba(251,146,60,0.65);color:#fed7aa;">🕯️ 第 26 話（二周目真結局・賣火柴的小女孩！）</button>
+          <button type="button" class="debug-jump-btn" id="btn-debug-tower" style="border-color:rgba(244,114,182,0.7);color:#fbcfe8;background:rgba(131,24,67,0.35);">🗼 外婆的試煉塔（免解鎖測試入口）</button>
+          <div style="display:flex;gap:4px;margin:4px 0;">
+            <button type="button" class="debug-jump-btn" id="btn-debug-pt-1" style="flex:1;text-align:center;padding:5px 4px;font-size:11px;">1周目</button>
+            <button type="button" class="debug-jump-btn" id="btn-debug-pt-2" style="flex:1;text-align:center;padding:5px 4px;font-size:11px;border-color:rgba(250,204,21,0.5);color:#fde047;">2周目</button>
+            <button type="button" class="debug-jump-btn" id="btn-debug-pt-3" style="flex:1;text-align:center;padding:5px 4px;font-size:11px;border-color:rgba(192,132,252,0.5);color:#e9d5ff;">3周目</button>
+          </div>
+          <button type="button" class="debug-jump-btn accent" id="btn-open-intermission-title">🔧 直接進入整備畫面</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- 玩法說明彈窗（由標題右上角「i」或戰場「i 說明」開啟） -->
+    <div id="howto-modal" class="modal-overlay hidden">
+      <div class="modal-card howto-card">
+        <div class="modal-header">
+          <h2>📖 玩法說明與基本指令</h2>
+          <button type="button" class="close-btn" id="btn-close-howto">✕</button>
+        </div>
+        <div class="howto-body">
+          <div class="howto-intro">
+            回合制戰棋策略遊戲！在我方階段依序操作所有機體移動與攻擊，點選「回合結束」換敵軍行動，達成關卡勝利條件即可過關並進入整備室強化機甲。
+          </div>
+          <div class="howto-section-title">🎮 機體核心指令</div>
+          <div class="howto-grid">
+            <div class="howto-item">
+              <div class="howto-item-head">🏃 移動</div>
+              <div class="howto-item-desc">點選我方機體後選擇「移動」，點擊藍色高亮格推進位置；點擊敵機可查看敵軍移動範圍。</div>
+            </div>
+            <div class="howto-item">
+              <div class="howto-item-head">⚔️ 攻擊</div>
+              <div class="howto-item-desc">敵機進入射程時可選武裝開戰（🗡️近戰吃格鬥、🔫遠程吃射擊），開戰前可切換武器並預覽命中／傷害／爆擊。</div>
+            </div>
+            <div class="howto-item">
+              <div class="howto-item-head">🔥 精神力</div>
+              <div class="howto-item-desc">消耗 SP 發動強大技能，如熱血（下次傷害 2 倍）、必中、毅力、加速、鐵壁與閃身。</div>
+            </div>
+            <div class="howto-item">
+              <div class="howto-item-head">🔍 查看</div>
+              <div class="howto-item-desc">分頁檢視「機體性能與武裝」及「駕駛員六維屬性與精神力」，點擊立繪還可全螢幕放大檢視！</div>
+            </div>
+            <div class="howto-item">
+              <div class="howto-item-head">💬 說得 ／ ⏸ 待機</div>
+              <div class="howto-item-desc">特定劇情角色靠到敵機旁會出現「說得」指令勸降入隊；本回合不攻擊則選「待機」結束該機行動。</div>
+            </div>
+            <div class="howto-item">
+              <div class="howto-item-head">🌲 地形與整備</div>
+              <div class="howto-item-desc">點擊空地可查看防禦／迴避地形加成；過關或戰敗都會保留資金與經驗值，可至整備室改造機體與武器！</div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- 設定與圖鑑彈窗（音樂音效開關、音量滑桿、敵我圖鑑） -->
+    <div id="settings-modal" class="modal-overlay hidden">
+      <div class="modal-card settings-card">
+        <div class="modal-header">
+          <h2>⚙️ 系統設定與敵我圖鑑</h2>
+          <button type="button" class="close-btn" id="btn-close-settings">✕</button>
+        </div>
+        <div class="settings-tabs" id="settings-tabs">
+          <button type="button" class="settings-tab-btn active" data-stab="audio">🔊 音樂與音效設定</button>
+          <button type="button" class="settings-tab-btn" data-stab="codex">📖 敵我圖鑑</button>
+        </div>
+        <div id="settings-body" class="settings-body">
+          <!-- 音樂音效設定面板 -->
+          <div id="settings-audio-pane" class="settings-audio-pane">
+            <div class="audio-setting-card">
+              <div class="audio-setting-top">
+                <div>
+                  <div class="audio-setting-title">🎵 背景音樂（BGM）</div>
+                  <div class="audio-setting-sub" id="settings-bgm-track">目前曲目：標題主題曲</div>
+                </div>
+                <button type="button" class="audio-toggle-btn on" id="btn-toggle-bgm">已開啟</button>
+              </div>
+              <div class="audio-slider-row">
+                <span>音量大小</span>
+                <input type="range" id="slider-bgm-vol" min="0" max="100" value="45" />
+                <span class="audio-vol-val" id="val-bgm-vol">45%</span>
+              </div>
+              <div class="audio-preview-row">
+                <span style="font-size:11px;color:#9db0d6;">試聽背景音樂：</span>
+                <button type="button" class="audio-mini-btn" data-bgm-preview="title">標題曲</button>
+                <button type="button" class="audio-mini-btn" data-bgm-preview="battle">關卡戰鬥曲</button>
+                <button type="button" class="audio-mini-btn" data-bgm-preview="enemy">敵方進軍曲</button>
+                <button type="button" class="audio-mini-btn" data-bgm-preview="intermission">整備室曲</button>
+              </div>
+            </div>
+
+            <div class="audio-setting-card">
+              <div class="audio-setting-top">
+                <div>
+                  <div class="audio-setting-title">💥 戰鬥與介面音效（SFX）</div>
+                  <div class="audio-setting-sub">含操作、攻擊、爆擊、擊墜爆炸、升級與整備強化音效</div>
+                </div>
+                <button type="button" class="audio-toggle-btn on" id="btn-toggle-sfx">已開啟</button>
+              </div>
+              <div class="audio-slider-row">
+                <span>音量大小</span>
+                <input type="range" id="slider-sfx-vol" min="0" max="100" value="75" />
+                <span class="audio-vol-val" id="val-sfx-vol">75%</span>
+              </div>
+              <div class="audio-preview-row">
+                <span style="font-size:11px;color:#9db0d6;">試聽音效：</span>
+                <button type="button" class="audio-mini-btn" data-sfx-preview="levelup">⭐ 升級</button>
+                <button type="button" class="audio-mini-btn" data-sfx-preview="destroy">💥 擊墜</button>
+                <button type="button" class="audio-mini-btn" data-sfx-preview="upgrade">🔧 整備改造</button>
+                <button type="button" class="audio-mini-btn" data-sfx-preview="victory">🎉 過關</button>
+              </div>
+            </div>
+          </div>
+
+          <!-- 圖鑑面板（與整備室共用圖鑑資料與立繪放大） -->
+          <div id="settings-codex-pane" class="settings-codex-pane hidden"></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- AVG 劇情對話框 -->
+    <div id="dialogue-overlay" class="dialogue-overlay hidden">
+      <div class="dialogue-stage">
+        <div id="dlg-scene-tag" class="dialogue-scene-tag hidden"></div>
+        <div class="dialogue-portraits">
+          <div class="portrait-slot left" id="dlg-portrait-left"></div>
+          <div class="portrait-slot right" id="dlg-portrait-right"></div>
+        </div>
+        <div class="dialogue-box" id="dlg-box">
+          <div class="dialogue-header">
+            <span class="dialogue-speaker" id="dlg-speaker">旁白</span>
+            <button class="dlg-skip-btn" id="btn-dlg-skip">跳過劇情 ⏭</button>
+          </div>
+          <div class="dialogue-text" id="dlg-text"></div>
+          <div class="dialogue-footer">點擊對話框或按空白鍵繼續 ▼</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- 機體詳細「查看」彈窗（分頁：機體分頁 / 駕駛員分頁） -->
+    <div id="inspect-modal" class="modal-overlay hidden">
+      <div class="modal-card inspect-card">
+        <div class="modal-header">
+          <h2 id="inspect-title">詳細資料</h2>
+          <button class="close-btn" id="btn-close-inspect">✕</button>
+        </div>
+        <div class="inspect-tabs" id="inspect-tabs">
+          <button type="button" class="inspect-tab-btn active" data-itab="mech">🤖 機體性能與武裝</button>
+          <button type="button" class="inspect-tab-btn" data-itab="pilot">🧑‍✈️ 駕駛員能力與精神力</button>
+        </div>
+        <div id="inspect-body" class="inspect-body"></div>
+      </div>
+    </div>
+
+    <!-- 機體立繪放大檢視燈箱 -->
+    <div id="art-zoom-modal" class="modal-overlay hidden">
+      <div class="art-zoom-card">
+        <div class="art-zoom-head">
+          <span id="art-zoom-title">機體立繪</span>
+          <button class="close-btn" id="btn-close-zoom">✕</button>
+        </div>
+        <div class="art-zoom-stage" id="art-zoom-stage"></div>
+        <div class="art-zoom-hint">點擊任意空白處或右上角 ✕ 關閉放大檢視</div>
+      </div>
+    </div>
+
+    <!-- 戰鬥預覽 / 反擊選擇 彈窗 -->
+    <div id="forecast-modal" class="modal-overlay hidden">
+      <div class="modal-card forecast-card">
+        <div class="modal-header">
+          <h2 id="forecast-title">戰鬥預測</h2>
+          <button class="close-btn" id="btn-close-forecast">✕</button>
+        </div>
+        <div id="forecast-body" class="forecast-body"></div>
+        <div id="forecast-actions" class="forecast-actions"></div>
+      </div>
+    </div>
+
+    <!-- 戰鬥演出 Cut-in（固定左敵方、右我方，符合機戰標準視角） -->
+    <div id="combat-overlay" class="modal-overlay hidden">
+      <div class="combat-stage">
+        <!-- 頂部操作列：武器名稱 ＆ 快速跳過按鈕 -->
+        <div class="combat-top-bar">
+          <div class="combat-banner" id="combat-weapon-banner">武器名稱</div>
+          <button type="button" class="combat-skip-btn" id="btn-combat-skip" title="跳過本次戰鬥動畫 (Space / 點擊)">⏩ 跳過演出</button>
+        </div>
+
+        <!-- 奧義全螢幕黑幕遮罩 -->
+        <div id="combat-blackout" class="combat-blackout hidden"></div>
+
+        <!-- 駕駛員 Cut-in 特寫橫幅（攻擊發動時霸氣滑入） -->
+        <div id="combat-cutin-bar" class="combat-cutin-bar hidden">
+          <div class="combat-cutin-bg"></div>
+          <div class="combat-cutin-lines"></div>
+          <div class="combat-cutin-content">
+            <div class="combat-cutin-avatar" id="combat-cutin-avatar"></div>
+            <div class="combat-cutin-info">
+              <div class="combat-cutin-pilot" id="combat-cutin-pilot">小紅帽</div>
+              <div class="combat-cutin-call" id="combat-cutin-call">「出力全開，給我咬緊牙關接好了！」</div>
+            </div>
+          </div>
+        </div>
+
+        <div class="combat-arena">
+          <!-- 戰鬥特效層（斬擊光弧、光束貫穿、連射火花、導彈雨等） -->
+          <div id="combat-fx-layer" class="combat-fx-layer"></div>
+
+          <!-- 左側敵方機體 -->
+          <div class="combat-fighter enemy-side" id="combat-left">
+            <div class="combat-side-tag enemy">敵方 ENEMY</div>
+            <!-- 迴避殘影容器 & 防禦護盾容器 -->
+            <div class="combat-shadow-wrap" id="combat-left-shadow-wrap">
+              <div class="combat-shield-fx hidden" id="combat-left-shield"></div>
+              <div class="combat-sprite" id="combat-left-sprite"></div>
+            </div>
+            <div class="combat-name" id="combat-left-name"></div>
+            <div class="bar-track"><div class="bar-fill hp" id="combat-left-hp"></div></div>
+            <div class="combat-hp-text" id="combat-left-hp-text"></div>
+            <div class="crit-banner hidden" id="combat-left-crit">⚡ CRITICAL! 爆擊 ×1.5</div>
+            <div class="evade-banner hidden" id="combat-left-evade">💨 EVADE! 殘影閃避</div>
+            <div class="guard-banner hidden" id="combat-left-guard">🛡️ GUARD! 護盾防禦 -50%</div>
+            <div class="damage-popup hidden" id="combat-left-dmg">-300</div>
+          </div>
+
+          <div class="combat-vs">VS</div>
+
+          <!-- 右側我方機體 -->
+          <div class="combat-fighter ally-side" id="combat-right">
+            <div class="combat-side-tag ally">我方 ALLY</div>
+            <!-- 迴避殘影容器 & 防禦護盾容器 -->
+            <div class="combat-shadow-wrap" id="combat-right-shadow-wrap">
+              <div class="combat-shield-fx hidden" id="combat-right-shield"></div>
+              <div class="combat-sprite" id="combat-right-sprite"></div>
+            </div>
+            <div class="combat-name" id="combat-right-name"></div>
+            <div class="bar-track"><div class="bar-fill hp" id="combat-right-hp"></div></div>
+            <div class="combat-hp-text" id="combat-right-hp-text"></div>
+            <div class="crit-banner hidden" id="combat-right-crit">⚡ CRITICAL! 爆擊 ×1.5</div>
+            <div class="evade-banner hidden" id="combat-right-evade">💨 EVADE! 殘影閃避</div>
+            <div class="guard-banner hidden" id="combat-right-guard">🛡️ GUARD! 護盾防禦 -50%</div>
+            <div class="damage-popup hidden" id="combat-right-dmg">-300</div>
+          </div>
+        </div>
+
+        <div class="combat-quote-box">
+          <span class="combat-quote-speaker" id="combat-quote-speaker"></span>
+          <span class="combat-quote-text" id="combat-quote-text"></span>
+        </div>
+      </div>
+    </div>
+
+    <!-- 精神力特寫小提示 -->
+    <div id="spirit-toast" class="spirit-toast hidden">
+      <div class="spirit-toast-portrait" id="spirit-toast-portrait"></div>
+      <div class="spirit-toast-content">
+        <div class="spirit-toast-name" id="spirit-toast-name">🔥 熱血發動！</div>
+        <div class="spirit-toast-quote" id="spirit-toast-quote"></div>
+      </div>
+    </div>
+
+    <!-- 戰鬥結束經驗值／金幣／升級 確認彈窗（玩家手動點掉） -->
+    <div id="reward-modal" class="modal-overlay hidden">
+      <div class="modal-card reward-modal-card">
+        <div class="modal-header">
+          <h2 id="reward-modal-title">⭐ 戰鬥結算</h2>
+        </div>
+        <div id="reward-modal-body" class="reward-modal-body"></div>
+        <div class="reward-modal-actions">
+          <button class="big-btn primary" id="btn-close-reward">確認繼續 ▶</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- 過關 / 敗北結算彈窗（含金幣獲得與修理費明細） -->
+    <div id="result-modal" class="modal-overlay hidden">
+      <div class="modal-card result-card">
+        <div class="result-badge" id="result-badge">STAGE CLEAR</div>
+        <h2 id="result-title">第一話過關！</h2>
+        <p id="result-desc"></p>
+        <div class="result-stats" id="result-stats"></div>
+        <div class="result-actions">
+          <button class="big-btn primary" id="btn-result-intermission">🔧 進入整備階段（改造與整備）</button>
+          <button class="big-btn secondary" id="btn-result-replay">↻ 再玩一次第一關</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- 整備階段（Intermission）：機體一覽 / 駕駛員一覽 / 機體改造（最多5改） -->
+    <div id="intermission-overlay" class="intermission-overlay hidden">
+      <div class="intermission-shell">
+        <header class="intermission-header">
+          <div>
+            <div class="intermission-tag" id="intermission-tag">INTERMISSION // 戰間整備階段</div>
+            <h2 class="intermission-title" id="intermission-title">格林聯邦格納庫</h2>
+          </div>
+          <div class="intermission-header-right">
+            <div class="intermission-gold-box" id="intermission-turns-box">
+              <span class="intermission-gold-label" id="intermission-turns-label">累計總回合</span>
+              <span class="intermission-gold-val" id="intermission-turns" style="color:var(--cyan,#38bdf8);">0 回合</span>
+            </div>
+            <div class="intermission-gold-box" id="intermission-gold-box">
+              <span class="intermission-gold-label">持有資金</span>
+              <span class="intermission-gold-val" id="intermission-gold">0 G</span>
+            </div>
+            <div class="intermission-gold-box">
+              <span class="intermission-gold-label">共享 PP</span>
+              <span class="intermission-gold-val" id="intermission-pp" style="color:#c084fc;">0 PP</span>
+            </div>
+            <button class="test-gold-btn" id="btn-intermission-add-gold" title="測試階段專用：一次增加 50,000 G 方便測試 10 改與全改 BONUS">🧪 +50,000 G（測試）</button>
+            <button class="test-gold-btn test-pp-btn" id="btn-intermission-add-pp" title="測試階段專用：一次增加 2,000 PP 方便驗收工廠 GRADE 1～4">🧪 +2,000 PP（測試）</button>
+            <button class="hud-btn tower-reset-btn hidden" id="btn-intermission-tower-reset" title="重置試煉塔沙盒整備（30,000 PP、全零件歸庫、技能與全改 BONUS 重配）">🔄 重置整備</button>
+            <button class="hud-btn hidden" id="btn-intermission-tower-exit" title="返回主標題畫面（不影響主線存檔）">🏠 返回標題</button>
+            <button class="hud-btn save-btn" id="btn-intermission-save" title="手動儲存目前格納庫整備進度">💾 儲存進度</button>
+            <button class="big-btn primary intermission-sortie-btn" id="btn-intermission-sortie">🚀 整備完畢・選擇出擊！</button>
+          </div>
+        </header>
+
+        <nav class="intermission-tabs">
+          <button class="intermission-tab active" data-tab="mechs">🤖 機體一覽</button>
+          <button class="intermission-tab" data-tab="pilots">🧑‍✈️ 駕駛員一覽</button>
+          <button class="intermission-tab" data-tab="upgrade">🔧 機體改造</button>
+          <button class="intermission-tab" data-tab="parts">🧩 強化零件</button>
+          <button class="intermission-tab" data-tab="factory">🏭 外婆工廠</button>
+          <button class="intermission-tab" data-tab="codex">📖 敵我圖鑑</button>
+        </nav>
+
+        <section id="intermission-content" class="intermission-content"></section>
+
+        <footer class="intermission-footer" id="intermission-footer">
+          <div class="intermission-stage-picker">
+            <span>選擇出擊關卡：</span>
+            <button type="button" class="stage-pick-btn" id="btn-pick-stage1" data-stage="1">第 1 話</button>
+            <button type="button" class="stage-pick-btn" id="btn-pick-stage2" data-stage="2">第 2 話</button>
+            <button type="button" class="stage-pick-btn" id="btn-pick-stage3" data-stage="3">第 3 話</button>
+            <button type="button" class="stage-pick-btn" id="btn-pick-stage4" data-stage="4">第 4 話</button>
+            <button type="button" class="stage-pick-btn" id="btn-pick-stage5" data-stage="5">第 5 話</button>
+            <button type="button" class="stage-pick-btn" id="btn-pick-stage6" data-stage="6">第 6 話</button>
+            <button type="button" class="stage-pick-btn" id="btn-pick-stage7" data-stage="7">第 7 話</button>
+            <button type="button" class="stage-pick-btn" id="btn-pick-stage8" data-stage="8">第 8 話</button>
+            <button type="button" class="stage-pick-btn" id="btn-pick-stage9" data-stage="9">第 9 話</button>
+            <button type="button" class="stage-pick-btn" id="btn-pick-stage10" data-stage="10">第 10 話</button>
+            <button type="button" class="stage-pick-btn" id="btn-pick-stage11A" data-stage="11A">11A</button>
+            <button type="button" class="stage-pick-btn" id="btn-pick-stage12A" data-stage="12A">12A</button>
+            <button type="button" class="stage-pick-btn" id="btn-pick-stage13A" data-stage="13A">13A</button>
+            <button type="button" class="stage-pick-btn" id="btn-pick-stage14A" data-stage="14A">14A</button>
+            <button type="button" class="stage-pick-btn" id="btn-pick-stage11B" data-stage="11B">11B</button>
+            <button type="button" class="stage-pick-btn" id="btn-pick-stage12B" data-stage="12B">12B</button>
+            <button type="button" class="stage-pick-btn" id="btn-pick-stage13B" data-stage="13B">13B</button>
+            <button type="button" class="stage-pick-btn" id="btn-pick-stage14B" data-stage="14B">14B</button>
+            <button type="button" class="stage-pick-btn" id="btn-pick-stage15" data-stage="15">第 15 話</button>
+            <button type="button" class="stage-pick-btn" id="btn-pick-stage16" data-stage="16">第 16 話</button>
+            <button type="button" class="stage-pick-btn" id="btn-pick-stage17" data-stage="17">第 17 話</button>
+            <button type="button" class="stage-pick-btn" id="btn-pick-stage18" data-stage="18">第 18 話</button>
+            <button type="button" class="stage-pick-btn" id="btn-pick-stage19" data-stage="19">第 19 話</button>
+            <button type="button" class="stage-pick-btn" id="btn-pick-stage20" data-stage="20">第 20 話</button>
+            <button type="button" class="stage-pick-btn" id="btn-pick-stage21" data-stage="21">第 21 話</button>
+            <button type="button" class="stage-pick-btn" id="btn-pick-stage22" data-stage="22">第 22 話</button>
+            <button type="button" class="stage-pick-btn" id="btn-pick-stage23" data-stage="23">第 23 話</button>
+            <button type="button" class="stage-pick-btn" id="btn-pick-stage24" data-stage="24">第 24 話</button>
+            <button type="button" class="stage-pick-btn" id="btn-pick-stage25" data-stage="25">第 25 話</button>
+            <button type="button" class="stage-pick-btn" id="btn-pick-stage26" data-stage="26" style="border-color:rgba(251,146,60,0.65);color:#fed7aa;">🕯️ 26 話</button>
+          </div>
+          <span>全長 25 話完整戰役＋二周目隱藏第 26 話真結局（15改神匠開放！）</span>
+        </footer>
+      </div>
+    </div>
+
+    <!-- 出擊機體編成選單（從整備室選擇出擊時彈出，支援強制出擊鎖定＋自由選機！） -->
+    <div id="sortie-modal" class="modal-overlay hidden">
+      <div class="modal-card sortie-card">
+        <div class="modal-header">
+          <h2 id="sortie-modal-title">🚀 選擇出擊機體編成</h2>
+          <button type="button" class="close-btn" id="btn-close-sortie">✕</button>
+        </div>
+        <div class="sortie-info-bar">
+          <span id="sortie-stage-desc">請挑選本關出擊機體（鎖定標記為劇情強制出擊角色）</span>
+          <span class="sortie-count-pill" id="sortie-count-pill">已選 0 / 6 機</span>
+        </div>
+        <div class="sortie-grid" id="sortie-grid"></div>
+        <div class="sortie-actions">
+          <button type="button" class="big-btn secondary" id="btn-sortie-cancel">↩ 返回整備室</button>
+          <button type="button" class="big-btn primary" id="btn-sortie-confirm">🚀 確認編成・立刻出擊！</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- 50 格全改造完成 BONUS 獎勵選擇彈窗（6 選 1，選定後不可更改！） -->
+    <div id="full-bonus-modal" class="modal-overlay hidden">
+      <div class="modal-card full-bonus-card">
+        <div class="modal-header">
+          <h2>🌟 50 格全改造達成！選擇專屬強化 BONUS</h2>
+          <button type="button" class="close-btn" id="btn-close-full-bonus">✕</button>
+        </div>
+        <div class="full-bonus-subtitle" id="full-bonus-subtitle"></div>
+        <div class="full-bonus-warn">⚠️ 請謹慎挑選！每台機體只能選擇 <strong>1 項</strong> 全改造 BONUS，<strong>選定後永久生效且無法更改</strong>！</div>
+        <div class="full-bonus-grid" id="full-bonus-grid"></div>
+      </div>
+    </div>
+
+    <!-- 存檔成功／系統浮動提示（不打斷操作） -->
+    <div id="save-toast" class="save-toast hidden" role="status" aria-live="polite"></div>
+
+    <!-- 第 10 話通關後彈出：A／B 分支路線選擇視窗 -->
+    <div id="route-choice-modal" class="modal-overlay hidden">
+      <div class="modal-card route-choice-card">
+        <div class="modal-header">
+          <h2>🧭 戰略路線分歧：選擇第 11～14 話前進路線</h2>
+        </div>
+        <div class="route-choice-sub">
+          童話大陸同時傳來兩組緊急求救，聯軍決定分兵雙線作戰（第 14 話結束後合流歸隊）：
+          <div class="route-core-bar">⭐ 兩線固定跟隨核心：<strong>小紅帽・皮諾丘・睡美人</strong></div>
+        </div>
+        <div class="route-choice-grid">
+          <button type="button" class="route-card route-a" id="btn-choose-route-a">
+            <div class="route-card-tag">🅰️ A 路線・北方戰線</div>
+            <div class="route-card-title">北方紅檜深山 ＆ 雪山方向</div>
+            <div class="route-members-pill route-a-pill">👥 同行隊友：<strong>豬三弟・豬大哥・灰姑娘</strong></div>
+            <div class="route-card-cta">選擇 A 路線出擊 ▶</div>
+          </button>
+          <button type="button" class="route-card route-b" id="btn-choose-route-b">
+            <div class="route-card-tag">🅱️ B 路線・東南戰線</div>
+            <div class="route-card-title">東南糖霜海峽 ＆ 迷霧西境方向</div>
+            <div class="route-members-pill route-b-pill">👥 同行隊友：<strong>稻草人・錫鐵人・膽小獅</strong></div>
+            <div class="route-card-cta">選擇 B 路線出擊 ▶</div>
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- SRW 風格全 25 話關卡路線分支流程圖檢視視窗 -->
+    <div id="flowchart-modal" class="modal-overlay hidden">
+      <div class="modal-card flowchart-modal-card">
+        <div class="modal-header flowchart-modal-header">
+          <h2>🗺️ 全 25 話主線＆A／B 分支＋第 26 話真結局流程圖</h2>
+          <div class="flowchart-header-actions">
+            <button type="button" class="flowchart-info-btn" id="btn-flowchart-info" title="查看流程圖圖例說明" aria-label="流程圖圖例說明">i</button>
+            <button type="button" class="close-btn" id="btn-close-flowchart">✕</button>
+          </div>
+          <!-- 點擊「i」才展開的浮動圖例說明面板（不佔主流程圖空間） -->
+          <div id="flowchart-legend-popover" class="flowchart-legend-popover hidden">
+            <div class="flowchart-legend-title">📖 路線圖圖例說明</div>
+            <div>🟢 <strong>綠色六角</strong>：主線關卡（第 1～10、15～20 話）</div>
+            <div>🟡 <strong>琥珀色六角</strong>：A 路線（11A～14A｜三隻小豬＆白雪）</div>
+            <div>🔵 <strong>水藍色六角</strong>：B 路線（11B～14B｜人魚＆愛麗絲）</div>
+            <div>🔴 <strong>赤紅六角</strong>：最終章五連戰（21～25 話｜10 機出擊）</div>
+            <div>🕯️ <strong>熾金六角</strong>：二周目真結局（第 26 話｜12 機＋外婆參戰）</div>
+            <div>✓ <strong>金色打勾</strong>：已通關關卡</div>
+            <div>⭕ <strong>雙金環（NOW）</strong>：目前所在關卡進度</div>
+          </div>
+        </div>
+        <div id="flowchart-svg-container" class="flowchart-svg-container"></div>
+        <div id="flowchart-node-detail" class="flowchart-node-detail"></div>
+      </div>
+    </div>
+
+    <!-- 🏆 成就系統彈窗（15 項成就任務＋即時進度條） -->
+    <div id="achievements-modal" class="modal-overlay hidden">
+      <div class="modal-card achievements-modal-card">
+        <div class="modal-header">
+          <h2>🏆 成就系統</h2>
+          <button type="button" class="close-btn" id="btn-close-achievements">✕</button>
+        </div>
+        <div id="achievements-summary" class="achievements-summary"></div>
+        <div id="achievements-body" class="achievements-body"></div>
+      </div>
+    </div>
+
+    <!-- 🔄 二周目（下一輪 NG+）繼承確認與挑選 2 個強化零件彈窗 -->
+    <div id="ngplus-modal" class="modal-overlay hidden">
+      <div class="modal-card ngplus-modal-card">
+        <div class="modal-header">
+          <h2 id="ngplus-modal-title">🔄 啟動下一輪（二周目繼承設定）</h2>
+          <button type="button" class="close-btn" id="btn-close-ngplus">✕</button>
+        </div>
+        <div id="ngplus-summary" class="ngplus-summary"></div>
+        <div class="ngplus-parts-head">
+          <span id="ngplus-parts-head-text">🧩 請挑選要帶入本輪開局的強化零件（最多可選 <strong>2</strong> 個）</span>
+          <span class="sortie-count-pill" id="ngplus-part-count">已選 0 / 2</span>
+        </div>
+        <div id="ngplus-parts-grid" class="ngplus-parts-grid"></div>
+        <div class="sortie-actions">
+          <button type="button" class="big-btn secondary" id="btn-ngplus-cancel">↩ 返回標題</button>
+          <button type="button" class="big-btn primary" id="btn-ngplus-confirm">🚀 確認繼承・啟動下一輪！</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- ⭐ 駕駛員 PP 共通技能研習／覆蓋取代彈窗（每人 6 格・不可拆除可取代） -->
+    <div id="common-skill-modal" class="modal-overlay hidden">
+      <div class="modal-card common-skill-modal-card">
+        <div class="modal-header">
+          <h2 id="common-skill-modal-title">⭐ PP 共通技能研習</h2>
+          <button type="button" class="close-btn" id="btn-close-common-skill">✕</button>
+        </div>
+        <div id="common-skill-modal-body" class="common-skill-modal-body"></div>
+      </div>
+    </div>
+
+    <!-- ⚠️ 重新開始防呆確認彈窗（已有存檔紀錄時防止誤觸洗掉目前進度） -->
+    <div id="newgame-confirm-modal" class="modal-overlay hidden">
+      <div class="modal-card newgame-confirm-card">
+        <div class="modal-header">
+          <h2>⚠️ 確認要重新開始嗎？</h2>
+          <button type="button" class="close-btn" id="btn-close-newgame-confirm">✕</button>
+        </div>
+        <div id="newgame-confirm-body" class="newgame-confirm-body"></div>
+        <div class="sortie-actions">
+          <button type="button" class="big-btn secondary" id="btn-newgame-cancel">↩ 取消，返回標題</button>
+          <button type="button" class="big-btn danger" id="btn-newgame-proceed">⚠️ 確定重新開始</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- 🚀 開始遊戲：主線遊玩方式選擇彈窗（繼續遊戲 ／ 最高周目重選零件 ／ 重新開始） -->
+    <div id="start-entry-modal" class="modal-overlay hidden">
+      <div class="modal-card tower-modal-card">
+        <div class="modal-header">
+          <h2>🚀 開始遊戲 — 選擇主線遊玩方式</h2>
+          <button type="button" class="close-btn" id="btn-close-start-entry">✕</button>
+        </div>
+        <div id="start-entry-body" class="tower-modal-body"></div>
+        <div class="start-entry-actions" id="start-entry-actions"></div>
+      </div>
+    </div>
+
+    <!-- 🗼 外婆的試煉塔：續戰／重開入口彈窗 -->
+    <div id="tower-entry-modal" class="modal-overlay hidden">
+      <div class="modal-card tower-modal-card">
+        <div class="modal-header">
+          <h2>🗼 外婆的試煉塔 — 偵測到進行中紀錄</h2>
+          <button type="button" class="close-btn" id="btn-close-tower-entry">✕</button>
+        </div>
+        <div id="tower-entry-body" class="tower-modal-body"></div>
+        <div class="sortie-actions" id="tower-entry-actions"></div>
+      </div>
+    </div>
+
+    <!-- 🃏 外婆的試煉塔：過波肉鴿 BUFF 3 選 1 彈窗 -->
+    <div id="tower-buff-modal" class="modal-overlay hidden">
+      <div class="modal-card tower-buff-card-modal">
+        <div class="modal-header">
+          <h2 id="tower-buff-modal-title">🃏 波次突破！選擇 1 項肉鴿 BUFF 強化</h2>
+        </div>
+        <div id="tower-buff-modal-sub" class="tower-buff-modal-sub"></div>
+        <div id="tower-buff-choices" class="tower-buff-choices"></div>
+      </div>
+    </div>
+
+    <!-- 📋 外婆的試煉塔：戰中即時已獲 BUFF 檢視彈窗 -->
+    <div id="tower-buff-list-modal" class="modal-overlay hidden">
+      <div class="modal-card tower-modal-card">
+        <div class="modal-header">
+          <h2 id="tower-buff-list-title">🃏 本輪已獲得之肉鴿 BUFF 一覽</h2>
+          <button type="button" class="close-btn" id="btn-close-tower-buff-list">✕</button>
+        </div>
+        <div id="tower-buff-list-body" class="tower-modal-body"></div>
+      </div>
+    </div>
+
+    <!-- 🏆 外婆的試煉塔：挑戰結束／最高波數結算彈窗 -->
+    <div id="tower-result-modal" class="modal-overlay hidden">
+      <div class="modal-card tower-modal-card">
+        <div class="result-badge" id="tower-result-badge">TRIAL TOWER RESULT</div>
+        <h2 id="tower-result-title">🗼 外婆的試煉塔挑戰結束</h2>
+        <div id="tower-result-body" class="tower-modal-body"></div>
+        <div class="sortie-actions" id="tower-result-actions"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 模組化腳本載入（免打包工具即可在瀏覽器直接執行，亦完全相容 Capacitor APK） -->
+  <script src="js/config.js"></script>
+  <script src="js/data/testTools.js"></script>
+  <script src="js/data/spirits.js"></script>
+  <script src="js/data/factoryAndParts.js"></script>
+  <script src="js/data/pilotSkills.js"></script>
+  <script src="js/data/tower.js"></script>
+  <script src="js/data/units.js"></script>
+  <script src="js/data/campaign.js"></script>
+  <script src="js/data/stage1.js"></script>
+  <script src="js/data/stage2.js"></script>
+  <script src="js/data/stage3.js"></script>
+  <script src="js/data/stage4.js"></script>
+  <script src="js/data/stage5.js"></script>
+  <script src="js/data/stage6.js"></script>
+  <script src="js/data/stage7.js"></script>
+  <script src="js/data/stage8.js"></script>
+  <script src="js/data/stage9.js"></script>
+  <script src="js/data/stage10.js"></script>
+  <script src="js/data/stage11a.js"></script>
+  <script src="js/data/stage12a.js"></script>
+  <script src="js/data/stage13a.js"></script>
+  <script src="js/data/stage14a.js"></script>
+  <script src="js/data/stage11b.js"></script>
+  <script src="js/data/stage12b.js"></script>
+  <script src="js/data/stage13b.js"></script>
+  <script src="js/data/stage14b.js"></script>
+  <script src="js/data/stage15.js"></script>
+  <script src="js/data/stage16.js"></script>
+  <script src="js/data/stage17.js"></script>
+  <script src="js/data/stage18.js"></script>
+  <script src="js/data/stage19.js"></script>
+  <script src="js/data/stage20.js"></script>
+  <script src="js/data/stage21.js"></script>
+  <script src="js/data/stage22.js"></script>
+  <script src="js/data/stage23.js"></script>
+  <script src="js/data/stage24.js"></script>
+  <script src="js/data/stage25.js"></script>
+  <script src="js/data/stage26.js"></script>
+  <script src="js/ui/sprites.js"></script>
+  <script src="js/ui/terrainArt.js"></script>
+  <script src="js/engine/grid.js"></script>
+  <script src="js/engine/combat.js"></script>
+  <script src="js/engine/ai.js"></script>
+  <script src="js/ui/renderer.js"></script>
+  <script src="js/engine/game.js"></script>
+</body>
+</html>
